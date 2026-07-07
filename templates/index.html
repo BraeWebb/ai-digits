@@ -3,8 +3,26 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Neural Network Visualizer - Digit Classifier</title>
+    <title>Neural Network Visualizer</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600&display=swap" rel="stylesheet">
     <style>
+        :root {
+            --bg-color: #F5F1E8;
+            --text-color: #2C2416;
+            --canvas-bg: white;
+            --grid-color: #E0D8C8;
+            --accent-color: #E87520;
+            --prediction-text: #2C2416;
+        }
+
+        body.dark-mode {
+            --bg-color: #1a1a1a;
+            --text-color: #E5E5E5;
+            --canvas-bg: #2a2a2a;
+            --grid-color: #3a3a3a;
+            --prediction-text: #E5E5E5;
+        }
+
         * {
             margin: 0;
             padding: 0;
@@ -12,135 +30,128 @@
         }
 
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: 'Space Grotesk', sans-serif;
+            background: var(--bg-color);
             min-height: 100vh;
-            padding: 20px;
-            color: #333;
+            color: var(--text-color);
+            transition: background-color 0.3s;
+            overflow-x: hidden;
+        }
+
+        .dark-mode-toggle {
+            position: fixed;
+            top: 40px;
+            right: 40px;
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            background: var(--canvas-bg);
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+            transition: all 0.2s;
+            z-index: 100;
+        }
+
+        .dark-mode-toggle:hover {
+            transform: scale(1.05);
+        }
+
+        .dark-mode-toggle svg {
+            width: 20px;
+            height: 20px;
+            fill: var(--text-color);
+            transition: fill 0.3s;
         }
 
         .container {
-            max-width: 1400px;
+            max-width: 1200px;
             margin: 0 auto;
-            background: white;
-            border-radius: 20px;
-            padding: 30px;
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 60px 40px;
         }
 
         h1 {
             text-align: center;
-            color: #667eea;
-            margin-bottom: 10px;
             font-size: 2.5em;
+            font-weight: 600;
+            margin-bottom: 60px;
+            color: var(--text-color);
         }
 
-        .subtitle {
-            text-align: center;
-            color: #666;
-            margin-bottom: 30px;
-            font-size: 1.1em;
-        }
-
-        .main-content {
+        .workspace {
             display: grid;
-            grid-template-columns: 350px 1fr;
-            gap: 30px;
-            margin-bottom: 30px;
+            grid-template-columns: 360px 1fr;
+            gap: 60px;
+            align-items: start;
         }
 
-        .left-panel {
-            display: flex;
-            flex-direction: column;
-            gap: 20px;
-        }
-
-        .drawing-section {
-            background: #f8f9fa;
-            padding: 20px;
-            border-radius: 15px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-        }
-
-        .drawing-section h2 {
-            color: #667eea;
-            margin-bottom: 15px;
-            font-size: 1.3em;
+        .canvas-container {
+            position: sticky;
+            top: 40px;
         }
 
         #drawingCanvas {
-            border: 3px solid #667eea;
-            border-radius: 10px;
+            width: 320px;
+            height: 320px;
+            border-radius: 20px;
             cursor: crosshair;
-            background: white;
+            background: var(--canvas-bg);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+            transition: all 0.3s;
             display: block;
-            margin: 0 auto;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-            image-rendering: crisp-edges;
+            margin: 0 auto 16px;
         }
 
-        .pixel-info {
+        .canvas-label {
             text-align: center;
-            margin-top: 10px;
-            font-size: 0.85em;
-            color: #666;
-            font-style: italic;
+            font-size: 13px;
+            color: var(--text-color);
+            opacity: 0.5;
+            margin-bottom: 24px;
         }
 
-        .controls {
-            display: flex;
-            gap: 10px;
-            margin-top: 15px;
-        }
-
-        button {
-            flex: 1;
-            padding: 12px 20px;
-            font-size: 1em;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            font-weight: 600;
-            transition: all 0.3s ease;
-        }
-
-        #clearBtn {
-            background: #e74c3c;
+        .clear-btn {
+            width: 100%;
+            padding: 16px;
+            background: var(--accent-color);
             color: white;
+            border: none;
+            border-radius: 50px;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 6px 20px rgba(232, 117, 32, 0.3);
+            transition: all 0.2s;
         }
 
-        #clearBtn:hover {
-            background: #c0392b;
+        .clear-btn:hover {
+            background: #FF8B3D;
             transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(232, 117, 32, 0.4);
         }
 
-        .prediction-section {
-            background: #f8f9fa;
-            padding: 20px;
-            border-radius: 15px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-        }
-
-        .prediction-section h2 {
-            color: #667eea;
-            margin-bottom: 15px;
-            font-size: 1.3em;
+        .clear-btn:active {
+            transform: translateY(0);
         }
 
         #prediction {
-            font-size: 4em;
-            font-weight: bold;
-            color: #667eea;
+            font-size: 96px;
+            font-weight: 600;
             text-align: center;
-            margin: 20px 0;
-            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+            color: var(--accent-color);
+            margin: 40px 0;
+            line-height: 1;
         }
 
         .probabilities {
             display: grid;
             grid-template-columns: repeat(5, 1fr);
-            gap: 8px;
-            margin-top: 15px;
+            gap: 12px;
+            margin-bottom: 40px;
         }
 
         .prob-bar {
@@ -148,22 +159,23 @@
         }
 
         .prob-label {
-            font-weight: bold;
-            margin-bottom: 5px;
-            color: #666;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: var(--text-color);
+            font-size: 13px;
         }
 
         .prob-value {
-            background: #e9ecef;
-            border-radius: 5px;
+            background: var(--canvas-bg);
+            border-radius: 12px;
             overflow: hidden;
-            height: 80px;
+            height: 100px;
             position: relative;
-            border: 2px solid #dee2e6;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
         }
 
         .prob-fill {
-            background: linear-gradient(180deg, #667eea 0%, #764ba2 100%);
+            background: var(--accent-color);
             position: absolute;
             bottom: 0;
             width: 100%;
@@ -172,111 +184,112 @@
 
         .prob-text {
             position: absolute;
-            top: 5px;
+            top: 8px;
             left: 0;
             right: 0;
-            font-size: 0.8em;
-            color: #333;
-            font-weight: bold;
-        }
-
-        .network-section {
-            background: #f8f9fa;
-            padding: 20px;
-            border-radius: 15px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-        }
-
-        .network-section h2 {
-            color: #667eea;
-            margin-bottom: 20px;
-            font-size: 1.3em;
+            font-size: 11px;
+            color: var(--text-color);
+            font-weight: 600;
         }
 
         #networkViz {
-            min-height: 500px;
-            background: white;
-            border-radius: 10px;
-            padding: 20px;
-            overflow-x: auto;
+            min-height: 400px;
+            margin-bottom: 60px;
         }
 
-        .info-section {
-            background: #e8f4f8;
-            padding: 20px;
-            border-radius: 15px;
-            border-left: 5px solid #667eea;
-        }
-
-        .info-section h3 {
-            color: #667eea;
-            margin-bottom: 10px;
-        }
-
-        .info-section p {
-            color: #555;
-            line-content: 1.6;
-            margin-bottom: 10px;
-        }
-
-        .info-section ul {
-            margin-left: 20px;
-            color: #555;
-            line-height: 1.8;
+        .viz-placeholder {
+            text-align: center;
+            color: var(--text-color);
+            opacity: 0.3;
+            padding: 100px 40px;
+            font-size: 15px;
         }
 
         @media (max-width: 1024px) {
-            .main-content {
+            .workspace {
                 grid-template-columns: 1fr;
+                gap: 40px;
+            }
+
+            .canvas-container {
+                position: static;
+            }
+
+            .dark-mode-toggle {
+                top: 20px;
+                right: 20px;
             }
         }
     </style>
 </head>
 <body>
+    <button class="dark-mode-toggle" id="darkModeToggle" aria-label="Toggle dark mode">
+        <svg id="sunIcon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="12" cy="12" r="5"/>
+            <line x1="12" y1="1" x2="12" y2="3" stroke="currentColor" stroke-width="2"/>
+            <line x1="12" y1="21" x2="12" y2="23" stroke="currentColor" stroke-width="2"/>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" stroke="currentColor" stroke-width="2"/>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" stroke="currentColor" stroke-width="2"/>
+            <line x1="1" y1="12" x2="3" y2="12" stroke="currentColor" stroke-width="2"/>
+            <line x1="21" y1="12" x2="23" y2="12" stroke="currentColor" stroke-width="2"/>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" stroke="currentColor" stroke-width="2"/>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" stroke="currentColor" stroke-width="2"/>
+        </svg>
+        <svg id="moonIcon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" style="display: none;">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+    </button>
+
     <div class="container">
         <h1>Neural Network Visualizer</h1>
-        <p class="subtitle">Draw a digit and watch how the neural network processes it in real-time!</p>
 
-        <div class="main-content">
-            <div class="left-panel">
-                <div class="drawing-section">
-                    <h2>Draw a Digit (0-9)</h2>
-                    <canvas id="drawingCanvas" width="320" height="320"></canvas>
-                    <div class="pixel-info">Each cell represents one input neuron (16×16 grid)</div>
-                    <div class="controls">
-                        <button id="clearBtn">Clear Canvas</button>
-                    </div>
-                </div>
-
-                <div class="prediction-section">
-                    <h2>Prediction</h2>
-                    <div id="prediction">?</div>
-                    <div class="probabilities" id="probabilities"></div>
-                </div>
+        <div class="workspace">
+            <div class="canvas-container">
+                <canvas id="drawingCanvas" width="320" height="320"></canvas>
+                <div class="canvas-label">16×16 pixel grid</div>
+                <button class="clear-btn" id="clearBtn">Clear</button>
             </div>
 
-            <div class="network-section">
-                <h2>Neural Network Visualization</h2>
+            <div class="results">
+                <div id="prediction">?</div>
+                <div class="probabilities" id="probabilities"></div>
                 <div id="networkViz">
-                    <p style="text-align: center; color: #999; padding: 50px;">Draw a digit to see the network activate!</p>
+                    <div class="viz-placeholder">Draw a digit to see the network activate</div>
                 </div>
             </div>
-        </div>
-
-        <div class="info-section">
-            <h3>How Does This Work?</h3>
-            <p>This neural network classifies handwritten digits (0-9). Here's what's happening:</p>
-            <ul>
-                <li><strong>Input Layer (256 neurons):</strong> Your 16×16 pixel drawing is flattened into 256 values</li>
-                <li><strong>Hidden Layer 1 (64 neurons):</strong> Learns to detect basic patterns like edges and curves</li>
-                <li><strong>Hidden Layer 2 (32 neurons):</strong> Combines patterns into more complex features</li>
-                <li><strong>Output Layer (10 neurons):</strong> Each neuron represents a digit (0-9), with activation showing confidence</li>
-            </ul>
-            <p>The brightness of each neuron shows its activation level. Brighter neurons are more activated by your input!</p>
         </div>
     </div>
 
     <script>
+        // Dark mode toggle
+        const darkModeToggle = document.getElementById('darkModeToggle');
+        const sunIcon = document.getElementById('sunIcon');
+        const moonIcon = document.getElementById('moonIcon');
+        const body = document.body;
+
+        const currentMode = localStorage.getItem('darkMode') || 'light';
+        if (currentMode === 'dark') {
+            body.classList.add('dark-mode');
+            sunIcon.style.display = 'none';
+            moonIcon.style.display = 'block';
+        }
+
+        darkModeToggle.addEventListener('click', () => {
+            body.classList.toggle('dark-mode');
+            const isDark = body.classList.contains('dark-mode');
+
+            if (isDark) {
+                sunIcon.style.display = 'none';
+                moonIcon.style.display = 'block';
+                localStorage.setItem('darkMode', 'dark');
+            } else {
+                sunIcon.style.display = 'block';
+                moonIcon.style.display = 'none';
+                localStorage.setItem('darkMode', 'light');
+            }
+            initCanvas();
+        });
+
         const canvas = document.getElementById('drawingCanvas');
         const ctx = canvas.getContext('2d');
         const clearBtn = document.getElementById('clearBtn');
@@ -285,27 +298,32 @@
         const networkVizDiv = document.getElementById('networkViz');
 
         const GRID_SIZE = 16;
-        const CELL_SIZE = canvas.width / GRID_SIZE; // 20 pixels per cell
+        const CELL_SIZE = canvas.width / GRID_SIZE;
         let pixelData = Array(GRID_SIZE).fill(0).map(() => Array(GRID_SIZE).fill(0));
         let isDrawing = false;
+        let hoveredPixel = null;
+        let inputNeuronPositions = [];
 
-        // Initialize canvas with grid
+        function getCanvasBg() {
+            return getComputedStyle(document.documentElement).getPropertyValue('--canvas-bg').trim();
+        }
+
+        function getGridColor() {
+            return getComputedStyle(document.documentElement).getPropertyValue('--grid-color').trim();
+        }
+
         function initCanvas() {
-            // Clear canvas
-            ctx.fillStyle = 'white';
+            ctx.fillStyle = getCanvasBg();
             ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-            // Draw grid
-            ctx.strokeStyle = '#e0e0e0';
+            ctx.strokeStyle = getGridColor();
             ctx.lineWidth = 1;
             for (let i = 0; i <= GRID_SIZE; i++) {
-                // Vertical lines
                 ctx.beginPath();
                 ctx.moveTo(i * CELL_SIZE, 0);
                 ctx.lineTo(i * CELL_SIZE, canvas.height);
                 ctx.stroke();
 
-                // Horizontal lines
                 ctx.beginPath();
                 ctx.moveTo(0, i * CELL_SIZE);
                 ctx.lineTo(canvas.width, i * CELL_SIZE);
@@ -314,7 +332,6 @@
         }
 
         function drawPixel(canvasX, canvasY, intensity = 1.0) {
-            // Convert canvas coordinates to grid coordinates
             const gridX = Math.floor(canvasX / CELL_SIZE);
             const gridY = Math.floor(canvasY / CELL_SIZE);
 
@@ -322,13 +339,24 @@
                 return;
             }
 
-            // Update pixel data with maximum intensity (for brush effect)
             pixelData[gridY][gridX] = Math.max(pixelData[gridY][gridX], intensity);
 
-            // Draw the pixel
-            const brightness = Math.floor(255 * (1 - pixelData[gridY][gridX]));
-            ctx.fillStyle = `rgb(${brightness}, ${brightness}, ${brightness})`;
+            const isDark = body.classList.contains('dark-mode');
+            const activationColor = '#E87520';
+            const baseColor = isDark ? '#2a2a2a' : '#ffffff';
+
+            // Interpolate between base and activation color
+            const activation = pixelData[gridY][gridX];
+            if (activation > 0) {
+                ctx.fillStyle = activationColor;
+                ctx.globalAlpha = activation * 0.8;
+            } else {
+                ctx.fillStyle = baseColor;
+                ctx.globalAlpha = 1;
+            }
+
             ctx.fillRect(gridX * CELL_SIZE + 1, gridY * CELL_SIZE + 1, CELL_SIZE - 2, CELL_SIZE - 2);
+            ctx.globalAlpha = 1;
         }
 
         function drawBrush(canvasX, canvasY) {
@@ -408,7 +436,7 @@
             initCanvas();
             predictionDiv.textContent = '?';
             probabilitiesDiv.innerHTML = '';
-            networkVizDiv.innerHTML = '<p style="text-align: center; color: #999; padding: 50px;">Draw a digit to see the network activate!</p>';
+            networkVizDiv.innerHTML = '<div class="viz-placeholder">Draw a digit to see the network activate</div>';
         }
 
         // Initialize on load
@@ -501,18 +529,22 @@
         }
 
         function drawLayer(ctx, activations, x, y, label, maxNeurons) {
-            const neuronRadius = 4;
-            const neuronSpacing = 10;
+            const neuronRadius = 3;
+            const neuronSpacing = 8;
             const displayLimit = Math.min(activations.length, 50);
             const step = Math.ceil(activations.length / displayLimit);
 
+            const isDark = body.classList.contains('dark-mode');
+            const textColor = isDark ? '#E5E5E5' : '#2C2416';
+            const bgColor = isDark ? '#1a1a1a' : '#F5F1E8';
+
             // Draw label
-            ctx.fillStyle = '#333';
-            ctx.font = 'bold 12px sans-serif';
+            ctx.fillStyle = textColor;
+            ctx.font = '600 11px Space Grotesk';
             ctx.textAlign = 'center';
             const lines = label.split('\n');
             lines.forEach((line, i) => {
-                ctx.fillText(line, x, y - 20 + i * 15);
+                ctx.fillText(line, x, y - 15 + i * 12);
             });
 
             // Draw neurons
@@ -520,44 +552,43 @@
                 const neuronY = y + (i / step) * neuronSpacing;
                 const activation = activations[i];
 
-                // Color based on activation (white to purple)
-                const intensity = Math.min(255, activation * 255);
-                ctx.fillStyle = `rgb(${102 + (255-102) * (1-activation/1)}, ${126 + (255-126) * (1-activation/1)}, ${234})`;
+                // Orange color for activation
+                if (activation > 0.1) {
+                    ctx.fillStyle = '#E87520';
+                    ctx.globalAlpha = Math.min(1, activation);
+                } else {
+                    ctx.fillStyle = isDark ? '#3a3a3a' : '#E0D8C8';
+                    ctx.globalAlpha = 0.3;
+                }
 
                 ctx.beginPath();
                 ctx.arc(x, neuronY, neuronRadius, 0, Math.PI * 2);
                 ctx.fill();
-
-                // Border
-                ctx.strokeStyle = activation > 0.5 ? '#667eea' : '#ddd';
-                ctx.lineWidth = activation > 0.5 ? 2 : 1;
-                ctx.stroke();
+                ctx.globalAlpha = 1;
             }
         }
 
         function drawConnections(ctx, prevActivations, currActivations, x1, x2, y, maxNeurons) {
-            const displayLimit = Math.min(prevActivations.length, 50);
-            const step1 = Math.ceil(prevActivations.length / displayLimit);
-            const step2 = Math.ceil(currActivations.length / displayLimit);
-
-            // Draw sample connections
-            const sampleSize = 5;
+            // Minimal connections to reduce clutter
+            const sampleSize = 3;
             for (let i = 0; i < sampleSize; i++) {
                 const prevIdx = Math.floor(Math.random() * prevActivations.length);
                 const currIdx = Math.floor(Math.random() * currActivations.length);
 
-                const y1 = y + (prevIdx / step1) * 10;
-                const y2 = y + (currIdx / step2) * 10;
+                const y1 = y + (prevIdx / Math.ceil(prevActivations.length / 50)) * 8;
+                const y2 = y + (currIdx / Math.ceil(currActivations.length / 50)) * 8;
 
                 const activation = (prevActivations[prevIdx] + currActivations[currIdx]) / 2;
 
-                ctx.strokeStyle = `rgba(102, 126, 234, ${activation * 0.3})`;
-                ctx.lineWidth = activation > 0.5 ? 2 : 0.5;
+                if (activation > 0.3) {
+                    ctx.strokeStyle = `rgba(232, 117, 32, ${activation * 0.2})`;
+                    ctx.lineWidth = 0.5;
 
-                ctx.beginPath();
-                ctx.moveTo(x1, y1);
-                ctx.lineTo(x2, y2);
-                ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(x1, y1);
+                    ctx.lineTo(x2, y2);
+                    ctx.stroke();
+                }
             }
         }
     </script>
