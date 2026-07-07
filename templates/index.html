@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neural Network Visualizer - Digit Classifier</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            text-align: center;
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .left-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .drawing-section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .drawing-section h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+
+        #drawingCanvas {
+            border: 3px solid #667eea;
+            border-radius: 10px;
+            cursor: crosshair;
+            background: white;
+            display: block;
+            margin: 0 auto;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            image-rendering: crisp-edges;
+        }
+
+        .pixel-info {
+            text-align: center;
+            margin-top: 10px;
+            font-size: 0.85em;
+            color: #666;
+            font-style: italic;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        button {
+            flex: 1;
+            padding: 12px 20px;
+            font-size: 1em;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        #clearBtn {
+            background: #e74c3c;
+            color: white;
+        }
+
+        #clearBtn:hover {
+            background: #c0392b;
+            transform: translateY(-2px);
+        }
+
+        .prediction-section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .prediction-section h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+
+        #prediction {
+            font-size: 4em;
+            font-weight: bold;
+            color: #667eea;
+            text-align: center;
+            margin: 20px 0;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .probabilities {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            margin-top: 15px;
+        }
+
+        .prob-bar {
+            text-align: center;
+        }
+
+        .prob-label {
+            font-weight: bold;
+            margin-bottom: 5px;
+            color: #666;
+        }
+
+        .prob-value {
+            background: #e9ecef;
+            border-radius: 5px;
+            overflow: hidden;
+            height: 80px;
+            position: relative;
+            border: 2px solid #dee2e6;
+        }
+
+        .prob-fill {
+            background: linear-gradient(180deg, #667eea 0%, #764ba2 100%);
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            transition: height 0.3s ease;
+        }
+
+        .prob-text {
+            position: absolute;
+            top: 5px;
+            left: 0;
+            right: 0;
+            font-size: 0.8em;
+            color: #333;
+            font-weight: bold;
+        }
+
+        .network-section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .network-section h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 1.3em;
+        }
+
+        #networkViz {
+            min-height: 500px;
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            overflow-x: auto;
+        }
+
+        .info-section {
+            background: #e8f4f8;
+            padding: 20px;
+            border-radius: 15px;
+            border-left: 5px solid #667eea;
+        }
+
+        .info-section h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .info-section p {
+            color: #555;
+            line-content: 1.6;
+            margin-bottom: 10px;
+        }
+
+        .info-section ul {
+            margin-left: 20px;
+            color: #555;
+            line-height: 1.8;
+        }
+
+        @media (max-width: 1024px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Neural Network Visualizer</h1>
+        <p class="subtitle">Draw a digit and watch how the neural network processes it in real-time!</p>
+
+        <div class="main-content">
+            <div class="left-panel">
+                <div class="drawing-section">
+                    <h2>Draw a Digit (0-9)</h2>
+                    <canvas id="drawingCanvas" width="320" height="320"></canvas>
+                    <div class="pixel-info">Each cell represents one input neuron (16×16 grid)</div>
+                    <div class="controls">
+                        <button id="clearBtn">Clear Canvas</button>
+                    </div>
+                </div>
+
+                <div class="prediction-section">
+                    <h2>Prediction</h2>
+                    <div id="prediction">?</div>
+                    <div class="probabilities" id="probabilities"></div>
+                </div>
+            </div>
+
+            <div class="network-section">
+                <h2>Neural Network Visualization</h2>
+                <div id="networkViz">
+                    <p style="text-align: center; color: #999; padding: 50px;">Draw a digit to see the network activate!</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="info-section">
+            <h3>How Does This Work?</h3>
+            <p>This neural network classifies handwritten digits (0-9). Here's what's happening:</p>
+            <ul>
+                <li><strong>Input Layer (256 neurons):</strong> Your 16×16 pixel drawing is flattened into 256 values</li>
+                <li><strong>Hidden Layer 1 (64 neurons):</strong> Learns to detect basic patterns like edges and curves</li>
+                <li><strong>Hidden Layer 2 (32 neurons):</strong> Combines patterns into more complex features</li>
+                <li><strong>Output Layer (10 neurons):</strong> Each neuron represents a digit (0-9), with activation showing confidence</li>
+            </ul>
+            <p>The brightness of each neuron shows its activation level. Brighter neurons are more activated by your input!</p>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('drawingCanvas');
+        const ctx = canvas.getContext('2d');
+        const clearBtn = document.getElementById('clearBtn');
+        const predictionDiv = document.getElementById('prediction');
+        const probabilitiesDiv = document.getElementById('probabilities');
+        const networkVizDiv = document.getElementById('networkViz');
+
+        const GRID_SIZE = 16;
+        const CELL_SIZE = canvas.width / GRID_SIZE; // 20 pixels per cell
+        let pixelData = Array(GRID_SIZE).fill(0).map(() => Array(GRID_SIZE).fill(0));
+        let isDrawing = false;
+
+        // Initialize canvas with grid
+        function initCanvas() {
+            // Clear canvas
+            ctx.fillStyle = 'white';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw grid
+            ctx.strokeStyle = '#e0e0e0';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= GRID_SIZE; i++) {
+                // Vertical lines
+                ctx.beginPath();
+                ctx.moveTo(i * CELL_SIZE, 0);
+                ctx.lineTo(i * CELL_SIZE, canvas.height);
+                ctx.stroke();
+
+                // Horizontal lines
+                ctx.beginPath();
+                ctx.moveTo(0, i * CELL_SIZE);
+                ctx.lineTo(canvas.width, i * CELL_SIZE);
+                ctx.stroke();
+            }
+        }
+
+        function drawPixel(canvasX, canvasY, intensity = 1.0) {
+            // Convert canvas coordinates to grid coordinates
+            const gridX = Math.floor(canvasX / CELL_SIZE);
+            const gridY = Math.floor(canvasY / CELL_SIZE);
+
+            if (gridX < 0 || gridX >= GRID_SIZE || gridY < 0 || gridY >= GRID_SIZE) {
+                return;
+            }
+
+            // Update pixel data with maximum intensity (for brush effect)
+            pixelData[gridY][gridX] = Math.max(pixelData[gridY][gridX], intensity);
+
+            // Draw the pixel
+            const brightness = Math.floor(255 * (1 - pixelData[gridY][gridX]));
+            ctx.fillStyle = `rgb(${brightness}, ${brightness}, ${brightness})`;
+            ctx.fillRect(gridX * CELL_SIZE + 1, gridY * CELL_SIZE + 1, CELL_SIZE - 2, CELL_SIZE - 2);
+        }
+
+        function drawBrush(canvasX, canvasY) {
+            // Draw center pixel with full intensity
+            drawPixel(canvasX, canvasY, 1.0);
+
+            // Draw surrounding pixels with lower intensity (3x3 brush)
+            const brushSize = 1;
+            for (let dy = -brushSize; dy <= brushSize; dy++) {
+                for (let dx = -brushSize; dx <= brushSize; dx++) {
+                    if (dx === 0 && dy === 0) continue; // Skip center
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    const intensity = Math.max(0, 1.0 - distance / 2);
+                    drawPixel(canvasX + dx * CELL_SIZE, canvasY + dy * CELL_SIZE, intensity);
+                }
+            }
+        }
+
+        // Drawing event handlers
+        canvas.addEventListener('mousedown', startDrawing);
+        canvas.addEventListener('mousemove', draw);
+        canvas.addEventListener('mouseup', stopDrawing);
+        canvas.addEventListener('mouseout', stopDrawing);
+
+        // Touch support
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            const touch = e.touches[0];
+            const rect = canvas.getBoundingClientRect();
+            const x = touch.clientX - rect.left;
+            const y = touch.clientY - rect.top;
+            isDrawing = true;
+            drawBrush(x, y);
+        });
+
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            if (!isDrawing) return;
+            const touch = e.touches[0];
+            const rect = canvas.getBoundingClientRect();
+            const x = touch.clientX - rect.left;
+            const y = touch.clientY - rect.top;
+            drawBrush(x, y);
+        });
+
+        canvas.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            stopDrawing();
+        });
+
+        clearBtn.addEventListener('click', clearCanvas);
+
+        function startDrawing(e) {
+            isDrawing = true;
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            drawBrush(x, y);
+        }
+
+        function draw(e) {
+            if (!isDrawing) return;
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            drawBrush(x, y);
+        }
+
+        function stopDrawing() {
+            if (!isDrawing) return;
+            isDrawing = false;
+            processDrawing();
+        }
+
+        function clearCanvas() {
+            pixelData = Array(GRID_SIZE).fill(0).map(() => Array(GRID_SIZE).fill(0));
+            initCanvas();
+            predictionDiv.textContent = '?';
+            probabilitiesDiv.innerHTML = '';
+            networkVizDiv.innerHTML = '<p style="text-align: center; color: #999; padding: 50px;">Draw a digit to see the network activate!</p>';
+        }
+
+        // Initialize on load
+        initCanvas();
+
+        function get16x16Image() {
+            // Return our discrete pixel data directly
+            // Each pixel is already in the correct format (0.0 to 1.0)
+            return pixelData;
+        }
+
+        async function processDrawing() {
+            const imageData = get16x16Image();
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ image: imageData })
+                });
+
+                const result = await response.json();
+
+                if (result.error) {
+                    console.error('Error:', result.error);
+                    return;
+                }
+
+                updatePrediction(result);
+                updateNetworkVisualization(result);
+
+            } catch (error) {
+                console.error('Error:', error);
+            }
+        }
+
+        function updatePrediction(result) {
+            predictionDiv.textContent = result.predicted_digit;
+
+            // Update probability bars
+            probabilitiesDiv.innerHTML = '';
+            result.probabilities.forEach((prob, digit) => {
+                const barDiv = document.createElement('div');
+                barDiv.className = 'prob-bar';
+                barDiv.innerHTML = `
+                    <div class="prob-label">${digit}</div>
+                    <div class="prob-value">
+                        <div class="prob-fill" style="height: ${prob * 100}%"></div>
+                        <div class="prob-text">${(prob * 100).toFixed(0)}%</div>
+                    </div>
+                `;
+                probabilitiesDiv.appendChild(barDiv);
+            });
+        }
+
+        function updateNetworkVisualization(result) {
+            const vizContainer = networkVizDiv;
+            vizContainer.innerHTML = '';
+
+            const vizCanvas = document.createElement('canvas');
+            const vizCtx = vizCanvas.getContext('2d');
+
+            const layers = result.layers;
+            const layerSpacing = 200;
+            const maxNeurons = Math.max(...layers.map(l => l.size));
+
+            vizCanvas.width = (layers.length + 1) * layerSpacing;
+            vizCanvas.height = maxNeurons * 15 + 100;
+
+            vizContainer.appendChild(vizCanvas);
+
+            // Draw input layer
+            drawLayer(vizCtx, result.input, 50, 50, 'Input\n(256)', maxNeurons);
+
+            // Draw hidden and output layers
+            layers.forEach((layer, idx) => {
+                const x = (idx + 1) * layerSpacing + 50;
+                drawLayer(vizCtx, layer.activations, x, 50, layer.name, maxNeurons);
+
+                // Draw connections (sample a few to avoid clutter)
+                if (idx === 0) {
+                    drawConnections(vizCtx, result.input, layer.activations, 50, x, 50, maxNeurons);
+                } else {
+                    drawConnections(vizCtx, layers[idx - 1].activations, layer.activations,
+                                  idx * layerSpacing + 50, x, 50, maxNeurons);
+                }
+            });
+        }
+
+        function drawLayer(ctx, activations, x, y, label, maxNeurons) {
+            const neuronRadius = 4;
+            const neuronSpacing = 10;
+            const displayLimit = Math.min(activations.length, 50);
+            const step = Math.ceil(activations.length / displayLimit);
+
+            // Draw label
+            ctx.fillStyle = '#333';
+            ctx.font = 'bold 12px sans-serif';
+            ctx.textAlign = 'center';
+            const lines = label.split('\n');
+            lines.forEach((line, i) => {
+                ctx.fillText(line, x, y - 20 + i * 15);
+            });
+
+            // Draw neurons
+            for (let i = 0; i < activations.length; i += step) {
+                const neuronY = y + (i / step) * neuronSpacing;
+                const activation = activations[i];
+
+                // Color based on activation (white to purple)
+                const intensity = Math.min(255, activation * 255);
+                ctx.fillStyle = `rgb(${102 + (255-102) * (1-activation/1)}, ${126 + (255-126) * (1-activation/1)}, ${234})`;
+
+                ctx.beginPath();
+                ctx.arc(x, neuronY, neuronRadius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Border
+                ctx.strokeStyle = activation > 0.5 ? '#667eea' : '#ddd';
+                ctx.lineWidth = activation > 0.5 ? 2 : 1;
+                ctx.stroke();
+            }
+        }
+
+        function drawConnections(ctx, prevActivations, currActivations, x1, x2, y, maxNeurons) {
+            const displayLimit = Math.min(prevActivations.length, 50);
+            const step1 = Math.ceil(prevActivations.length / displayLimit);
+            const step2 = Math.ceil(currActivations.length / displayLimit);
+
+            // Draw sample connections
+            const sampleSize = 5;
+            for (let i = 0; i < sampleSize; i++) {
+                const prevIdx = Math.floor(Math.random() * prevActivations.length);
+                const currIdx = Math.floor(Math.random() * currActivations.length);
+
+                const y1 = y + (prevIdx / step1) * 10;
+                const y2 = y + (currIdx / step2) * 10;
+
+                const activation = (prevActivations[prevIdx] + currActivations[currIdx]) / 2;
+
+                ctx.strokeStyle = `rgba(102, 126, 234, ${activation * 0.3})`;
+                ctx.lineWidth = activation > 0.5 ? 2 : 0.5;
+
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.stroke();
+            }
+        }
+    </script>
+</body>
+</html>
