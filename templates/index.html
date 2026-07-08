@@ -84,13 +84,19 @@
         .workspace {
             display: grid;
             grid-template-columns: 360px 1fr;
-            gap: 60px;
+            gap: 40px;
             align-items: start;
         }
 
         .canvas-container {
             position: sticky;
             top: 40px;
+        }
+
+        .results {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
         }
 
         #drawingCanvas {
@@ -139,62 +145,32 @@
         }
 
         #prediction {
-            font-size: 96px;
+            font-size: 120px;
             font-weight: 600;
-            text-align: center;
+            text-align: left;
             color: var(--accent-color);
-            margin: 40px 0;
+            margin: 0 0 20px 0;
             line-height: 1;
         }
 
-        .probabilities {
-            display: grid;
-            grid-template-columns: repeat(5, 1fr);
-            gap: 12px;
-            margin-bottom: 40px;
-        }
-
-        .prob-bar {
-            text-align: center;
-        }
-
-        .prob-label {
-            font-weight: 600;
-            margin-bottom: 8px;
-            color: var(--text-color);
+        .prediction-label {
             font-size: 13px;
-        }
-
-        .prob-value {
-            background: var(--canvas-bg);
-            border-radius: 12px;
-            overflow: hidden;
-            height: 100px;
-            position: relative;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-        }
-
-        .prob-fill {
-            background: var(--accent-color);
-            position: absolute;
-            bottom: 0;
-            width: 100%;
-            transition: height 0.3s ease;
-        }
-
-        .prob-text {
-            position: absolute;
-            top: 8px;
-            left: 0;
-            right: 0;
-            font-size: 11px;
-            color: var(--text-color);
             font-weight: 600;
+            color: var(--text-color);
+            opacity: 0.5;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
         }
 
         #networkViz {
-            min-height: 400px;
+            min-height: 700px;
             margin-bottom: 60px;
+            overflow-x: auto;
+        }
+
+        #networkViz canvas {
+            display: block;
         }
 
         .viz-placeholder {
@@ -251,8 +227,10 @@
             </div>
 
             <div class="results">
-                <div id="prediction">?</div>
-                <div class="probabilities" id="probabilities"></div>
+                <div>
+                    <div class="prediction-label">Prediction</div>
+                    <div id="prediction">?</div>
+                </div>
                 <div id="networkViz">
                     <div class="viz-placeholder">Draw a digit to see the network activate</div>
                 </div>
@@ -294,7 +272,6 @@
         const ctx = canvas.getContext('2d');
         const clearBtn = document.getElementById('clearBtn');
         const predictionDiv = document.getElementById('prediction');
-        const probabilitiesDiv = document.getElementById('probabilities');
         const networkVizDiv = document.getElementById('networkViz');
 
         const GRID_SIZE = 16;
@@ -303,6 +280,9 @@
         let isDrawing = false;
         let hoveredPixel = null;
         let inputNeuronPositions = [];
+        let allLayerPositions = [];  // Store all layer neuron positions
+        let lastResult = null;
+        let vizCanvas = null;
 
         function getCanvasBg() {
             return getComputedStyle(document.documentElement).getPropertyValue('--canvas-bg').trim();
@@ -340,23 +320,53 @@
             }
 
             pixelData[gridY][gridX] = Math.max(pixelData[gridY][gridX], intensity);
+            redrawPixel(gridX, gridY);
+        }
 
+        function redrawPixel(gridX, gridY) {
             const isDark = body.classList.contains('dark-mode');
             const activationColor = '#E87520';
             const baseColor = isDark ? '#2a2a2a' : '#ffffff';
 
-            // Interpolate between base and activation color
             const activation = pixelData[gridY][gridX];
-            if (activation > 0) {
+            const isHovered = hoveredPixel && hoveredPixel.x === gridX && hoveredPixel.y === gridY;
+
+            if (isHovered) {
+                // Draw base pixel first
+                if (activation > 0) {
+                    ctx.fillStyle = activationColor;
+                    ctx.globalAlpha = activation * 0.8;
+                    ctx.fillRect(gridX * CELL_SIZE + 1, gridY * CELL_SIZE + 1, CELL_SIZE - 2, CELL_SIZE - 2);
+                    ctx.globalAlpha = 1;
+                } else {
+                    ctx.fillStyle = baseColor;
+                    ctx.fillRect(gridX * CELL_SIZE + 1, gridY * CELL_SIZE + 1, CELL_SIZE - 2, CELL_SIZE - 2);
+                }
+
+                // Add glowing border for hover
+                ctx.strokeStyle = '#E87520';
+                ctx.lineWidth = 3;
+                ctx.shadowColor = '#E87520';
+                ctx.shadowBlur = 8;
+                ctx.strokeRect(gridX * CELL_SIZE + 1.5, gridY * CELL_SIZE + 1.5, CELL_SIZE - 3, CELL_SIZE - 3);
+                ctx.shadowBlur = 0;
+            } else if (activation > 0) {
                 ctx.fillStyle = activationColor;
                 ctx.globalAlpha = activation * 0.8;
+                ctx.fillRect(gridX * CELL_SIZE + 1, gridY * CELL_SIZE + 1, CELL_SIZE - 2, CELL_SIZE - 2);
+                ctx.globalAlpha = 1;
             } else {
                 ctx.fillStyle = baseColor;
-                ctx.globalAlpha = 1;
+                ctx.fillRect(gridX * CELL_SIZE + 1, gridY * CELL_SIZE + 1, CELL_SIZE - 2, CELL_SIZE - 2);
             }
+        }
 
-            ctx.fillRect(gridX * CELL_SIZE + 1, gridY * CELL_SIZE + 1, CELL_SIZE - 2, CELL_SIZE - 2);
-            ctx.globalAlpha = 1;
+        function redrawAllPixels() {
+            for (let y = 0; y < GRID_SIZE; y++) {
+                for (let x = 0; x < GRID_SIZE; x++) {
+                    redrawPixel(x, y);
+                }
+            }
         }
 
         function drawBrush(canvasX, canvasY) {
@@ -435,7 +445,6 @@
             pixelData = Array(GRID_SIZE).fill(0).map(() => Array(GRID_SIZE).fill(0));
             initCanvas();
             predictionDiv.textContent = '?';
-            probabilitiesDiv.innerHTML = '';
             networkVizDiv.innerHTML = '<div class="viz-placeholder">Draw a digit to see the network activate</div>';
         }
 
@@ -477,117 +486,377 @@
 
         function updatePrediction(result) {
             predictionDiv.textContent = result.predicted_digit;
-
-            // Update probability bars
-            probabilitiesDiv.innerHTML = '';
-            result.probabilities.forEach((prob, digit) => {
-                const barDiv = document.createElement('div');
-                barDiv.className = 'prob-bar';
-                barDiv.innerHTML = `
-                    <div class="prob-label">${digit}</div>
-                    <div class="prob-value">
-                        <div class="prob-fill" style="height: ${prob * 100}%"></div>
-                        <div class="prob-text">${(prob * 100).toFixed(0)}%</div>
-                    </div>
-                `;
-                probabilitiesDiv.appendChild(barDiv);
-            });
         }
 
         function updateNetworkVisualization(result) {
+            lastResult = result;
             const vizContainer = networkVizDiv;
             vizContainer.innerHTML = '';
 
-            const vizCanvas = document.createElement('canvas');
+            vizCanvas = document.createElement('canvas');
             const vizCtx = vizCanvas.getContext('2d');
 
             const layers = result.layers;
-            const layerSpacing = 200;
+            const layerSpacing = 280;  // Increased spacing
             const maxNeurons = Math.max(...layers.map(l => l.size));
 
-            vizCanvas.width = (layers.length + 1) * layerSpacing;
-            vizCanvas.height = maxNeurons * 15 + 100;
+            // Extra width for probability bars at the end
+            vizCanvas.width = (layers.length + 1) * layerSpacing + 250;
+            vizCanvas.height = Math.max(700, maxNeurons * 20 + 150);
 
             vizContainer.appendChild(vizCanvas);
 
-            // Draw input layer
-            drawLayer(vizCtx, result.input, 50, 50, 'Input\n(256)', maxNeurons);
+            redrawVisualization();
 
-            // Draw hidden and output layers
-            layers.forEach((layer, idx) => {
-                const x = (idx + 1) * layerSpacing + 50;
-                drawLayer(vizCtx, layer.activations, x, 50, layer.name, maxNeurons);
-
-                // Draw connections (sample a few to avoid clutter)
-                if (idx === 0) {
-                    drawConnections(vizCtx, result.input, layer.activations, 50, x, 50, maxNeurons);
-                } else {
-                    drawConnections(vizCtx, layers[idx - 1].activations, layer.activations,
-                                  idx * layerSpacing + 50, x, 50, maxNeurons);
-                }
-            });
+            // Add mouse event listeners for hover
+            vizCanvas.addEventListener('mousemove', handleVizMouseMove);
+            vizCanvas.addEventListener('mouseleave', handleVizMouseLeave);
         }
 
-        function drawLayer(ctx, activations, x, y, label, maxNeurons) {
-            const neuronRadius = 3;
-            const neuronSpacing = 8;
-            const displayLimit = Math.min(activations.length, 50);
-            const step = Math.ceil(activations.length / displayLimit);
+        function redrawVisualization(hoveredNeuronIndex = null) {
+            if (!lastResult || !vizCanvas) return;
 
+            const vizCtx = vizCanvas.getContext('2d');
+            const layers = lastResult.layers;
+            const layerSpacing = 280;
+            const maxNeurons = Math.max(...layers.map(l => l.size));
+
+            // Clear canvas
             const isDark = body.classList.contains('dark-mode');
-            const textColor = isDark ? '#E5E5E5' : '#2C2416';
-            const bgColor = isDark ? '#1a1a1a' : '#F5F1E8';
+            vizCtx.fillStyle = isDark ? '#1a1a1a' : '#F5F1E8';
+            vizCtx.fillRect(0, 0, vizCanvas.width, vizCanvas.height);
 
-            // Draw label
-            ctx.fillStyle = textColor;
-            ctx.font = '600 11px Space Grotesk';
-            ctx.textAlign = 'center';
-            const lines = label.split('\n');
-            lines.forEach((line, i) => {
-                ctx.fillText(line, x, y - 15 + i * 12);
+            // Reset position storage
+            allLayerPositions = [];
+
+            // First pass: Calculate all neuron positions without drawing
+            inputNeuronPositions = calculateLayerPositions(lastResult.input, 80, 80, true);
+            allLayerPositions.push(inputNeuronPositions);
+
+            layers.forEach((layer, idx) => {
+                const x = (idx + 1) * layerSpacing + 80;
+                const positions = calculateLayerPositions(layer.activations, x, 80, false);
+                allLayerPositions.push(positions);
             });
 
-            // Draw neurons
-            for (let i = 0; i < activations.length; i += step) {
-                const neuronY = y + (i / step) * neuronSpacing;
-                const activation = activations[i];
+            // Second pass: Draw connections FIRST (so they appear behind neurons)
+            for (let i = 1; i < allLayerPositions.length; i++) {
+                drawConnections(vizCtx, allLayerPositions[i - 1], allLayerPositions[i], isDark);
+            }
 
-                // Orange color for activation
-                if (activation > 0.1) {
-                    ctx.fillStyle = '#E87520';
-                    ctx.globalAlpha = Math.min(1, activation);
-                } else {
-                    ctx.fillStyle = isDark ? '#3a3a3a' : '#E0D8C8';
-                    ctx.globalAlpha = 0.3;
+            // Third pass: Draw all neurons on top of connections
+            drawLayer(vizCtx, lastResult.input, 80, 80, 'Input Layer\n16×16 pixels', maxNeurons, true, false);
+
+            layers.forEach((layer, idx) => {
+                const x = (idx + 1) * layerSpacing + 80;
+                drawLayer(vizCtx, layer.activations, x, 80, layer.name, maxNeurons, false, false);
+            });
+
+            // Draw probability bars next to output layer
+            const outputLayerX = layers.length * layerSpacing + 80;
+            drawProbabilityBars(vizCtx, lastResult.probabilities, outputLayerX + 100, 80);
+
+            // Highlight hovered neuron if any
+            if (hoveredNeuronIndex !== null) {
+                const neuron = inputNeuronPositions.find(n => n.index === hoveredNeuronIndex);
+                if (neuron) {
+                    vizCtx.strokeStyle = '#E87520';
+                    vizCtx.lineWidth = 2;
+                    vizCtx.shadowColor = '#E87520';
+                    vizCtx.shadowBlur = 8;
+                    vizCtx.strokeRect(neuron.x - 5, neuron.y - 5, 10, 10);
+                    vizCtx.shadowBlur = 0;
                 }
-
-                ctx.beginPath();
-                ctx.arc(x, neuronY, neuronRadius, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.globalAlpha = 1;
             }
         }
 
-        function drawConnections(ctx, prevActivations, currActivations, x1, x2, y, maxNeurons) {
-            // Minimal connections to reduce clutter
-            const sampleSize = 3;
-            for (let i = 0; i < sampleSize; i++) {
-                const prevIdx = Math.floor(Math.random() * prevActivations.length);
-                const currIdx = Math.floor(Math.random() * currActivations.length);
+        function calculateLayerPositions(activations, x, y, isInputLayer) {
+            const positions = [];
 
-                const y1 = y + (prevIdx / Math.ceil(prevActivations.length / 50)) * 8;
-                const y2 = y + (currIdx / Math.ceil(currActivations.length / 50)) * 8;
+            if (isInputLayer && activations.length === 256) {
+                const gridSize = 16;
+                const gridSpacing = 6;
+                const totalSize = gridSize * gridSpacing;
+                const startX = x - totalSize / 2;
+                const startY = y;
 
-                const activation = (prevActivations[prevIdx] + currActivations[currIdx]) / 2;
+                for (let i = 0; i < activations.length; i++) {
+                    const row = Math.floor(i / gridSize);
+                    const col = i % gridSize;
+                    positions.push({
+                        x: startX + col * gridSpacing,
+                        y: startY + row * gridSpacing,
+                        index: i,
+                        activation: activations[i],
+                        radius: gridSpacing / 2 + 1  // For hover detection
+                    });
+                }
+            } else {
+                const neuronSpacing = 12;
+                const displayLimit = Math.min(activations.length, 50);
+                const step = Math.ceil(activations.length / displayLimit);
 
-                if (activation > 0.3) {
-                    ctx.strokeStyle = `rgba(232, 117, 32, ${activation * 0.2})`;
-                    ctx.lineWidth = 0.5;
+                for (let i = 0; i < activations.length; i += step) {
+                    positions.push({
+                        x: x,
+                        y: y + (i / step) * neuronSpacing,
+                        index: i,
+                        activation: activations[i],
+                        radius: 5
+                    });
+                }
+            }
+
+            return positions;
+        }
+
+        function drawProbabilityBars(ctx, probabilities, x, y) {
+            const isDark = body.classList.contains('dark-mode');
+            const textColor = isDark ? '#E5E5E5' : '#2C2416';
+            const barBg = isDark ? '#2a2a2a' : '#E0D8C8';
+
+            // Calculate output neuron positions (10 neurons, vertically spaced)
+            const outputLayerX = lastResult.layers.length * 280 + 80;
+            const outputLayerY = 80;
+            const neuronSpacing = 12;  // Match the increased spacing
+            const displayLimit = Math.min(10, 50);
+            const step = Math.ceil(10 / displayLimit);
+
+            // Draw connection lines from output neurons to bars
+            probabilities.forEach((prob, digit) => {
+                const barY = y + digit * 48 + 18;  // Adjusted for new spacing
+                const neuronY = outputLayerY + (digit / step) * neuronSpacing;
+
+                // Draw line
+                ctx.strokeStyle = isDark ? '#3a3a3a' : '#E0D8C8';
+                ctx.lineWidth = 1;
+                ctx.globalAlpha = 0.3;
+                ctx.beginPath();
+                ctx.moveTo(outputLayerX + 10, neuronY);
+                ctx.lineTo(x - 20, barY);
+                ctx.stroke();
+                ctx.globalAlpha = 1;
+            });
+
+            // Title
+            ctx.fillStyle = textColor;
+            ctx.font = '600 13px Space Grotesk';  // Slightly larger
+            ctx.textAlign = 'left';
+            ctx.fillText('Output Probabilities', x, y - 30);
+
+            const barWidth = 100;  // Increased from 80
+            const barHeight = 28;  // Increased from 24
+            const spacing = 48;  // Increased from 32
+
+            probabilities.forEach((prob, digit) => {
+                const barY = y + digit * spacing;
+
+                // Digit label
+                ctx.fillStyle = textColor;
+                ctx.font = '600 14px Space Grotesk';
+                ctx.textAlign = 'right';
+                ctx.fillText(digit.toString(), x - 10, barY + 16);
+
+                // Background bar
+                ctx.fillStyle = barBg;
+                ctx.fillRect(x, barY, barWidth, barHeight);
+
+                // Filled portion
+                const fillWidth = barWidth * prob;
+                ctx.fillStyle = '#E87520';
+                ctx.globalAlpha = 0.8;
+                ctx.fillRect(x, barY, fillWidth, barHeight);
+                ctx.globalAlpha = 1;
+
+                // Percentage text
+                ctx.fillStyle = textColor;
+                ctx.font = '600 11px Space Grotesk';
+                ctx.textAlign = 'left';
+                const percentage = (prob * 100).toFixed(0) + '%';
+                ctx.fillText(percentage, x + barWidth + 8, barY + 16);
+            });
+        }
+
+        function handleVizMouseMove(e) {
+            if (!inputNeuronPositions || inputNeuronPositions.length === 0) return;
+
+            const rect = e.target.getBoundingClientRect();
+            const scaleX = e.target.width / rect.width;
+            const scaleY = e.target.height / rect.height;
+            const mouseX = (e.clientX - rect.left) * scaleX;
+            const mouseY = (e.clientY - rect.top) * scaleY;
+
+            let foundHover = false;
+            for (let i = 0; i < inputNeuronPositions.length; i++) {
+                const neuron = inputNeuronPositions[i];
+
+                // Check if mouse is within the neuron's hit area
+                const dx = Math.abs(mouseX - neuron.x);
+                const dy = Math.abs(mouseY - neuron.y);
+
+                if (dx < neuron.radius && dy < neuron.radius) {
+                    // Convert neuron index to pixel coordinates
+                    const pixelX = neuron.index % GRID_SIZE;
+                    const pixelY = Math.floor(neuron.index / GRID_SIZE);
+
+                    if (!hoveredPixel || hoveredPixel.x !== pixelX || hoveredPixel.y !== pixelY) {
+                        hoveredPixel = { x: pixelX, y: pixelY };
+
+                        // Redraw visualization with highlight
+                        redrawVisualization(neuron.index);
+
+                        // Redraw drawing canvas pixels
+                        initCanvas();
+                        redrawAllPixels();
+                    }
+                    foundHover = true;
+                    e.target.style.cursor = 'pointer';
+                    break;
+                }
+            }
+
+            if (!foundHover && hoveredPixel) {
+                hoveredPixel = null;
+                redrawVisualization(null);
+                initCanvas();
+                redrawAllPixels();
+                e.target.style.cursor = 'default';
+            }
+        }
+
+        function handleVizMouseLeave() {
+            if (hoveredPixel) {
+                hoveredPixel = null;
+                redrawVisualization(null);
+                initCanvas();
+                redrawAllPixels();
+            }
+        }
+
+        function drawLayer(ctx, activations, x, y, label, maxNeurons, isInputLayer = false, storeAllPositions = false) {
+            const isDark = body.classList.contains('dark-mode');
+            const textColor = isDark ? '#E5E5E5' : '#2C2416';
+
+            // Draw label
+            ctx.fillStyle = textColor;
+            ctx.font = '600 13px Space Grotesk';  // Increased from 11px
+            ctx.textAlign = 'center';
+            const lines = label.split('\n');
+            lines.forEach((line, i) => {
+                ctx.fillText(line, x, y - 25 + i * 16);  // Increased spacing
+            });
+
+            const positions = [];
+
+            // For input layer (256 neurons), show all as a 16x16 grid
+            if (isInputLayer && activations.length === 256) {
+                const gridSize = 16;
+                const cellSize = 5;  // Increased from 3
+                const gridSpacing = 6;  // Increased from 3.5
+                const totalSize = gridSize * gridSpacing;
+                const startX = x - totalSize / 2;
+                const startY = y;
+
+                for (let i = 0; i < activations.length; i++) {
+                    const row = Math.floor(i / gridSize);
+                    const col = i % gridSize;
+                    const neuronX = startX + col * gridSpacing;
+                    const neuronY = startY + row * gridSpacing;
+                    const activation = activations[i];
+
+                    // Orange color for activation
+                    if (activation > 0.1) {
+                        ctx.fillStyle = '#E87520';
+                        ctx.globalAlpha = Math.min(1, activation);
+                    } else {
+                        ctx.fillStyle = isDark ? '#3a3a3a' : '#E0D8C8';
+                        ctx.globalAlpha = 0.3;
+                    }
+
+                    ctx.fillRect(neuronX - cellSize/2, neuronY - cellSize/2, cellSize, cellSize);
+                    ctx.globalAlpha = 1;
+
+                    positions.push({
+                        x: neuronX,
+                        y: neuronY,
+                        index: i,
+                        radius: gridSpacing / 2 + 1,  // More generous hit area
+                        activation: activation  // Include activation for connections
+                    });
+                }
+            } else {
+                // For other layers, show subset
+                const neuronRadius = 5;  // Increased from 3
+                const neuronSpacing = 12;  // Increased from 8
+                const displayLimit = Math.min(activations.length, 50);
+                const step = Math.ceil(activations.length / displayLimit);
+
+                for (let i = 0; i < activations.length; i += step) {
+                    const neuronY = y + (i / step) * neuronSpacing;
+                    const activation = activations[i];
+
+                    if (activation > 0.1) {
+                        ctx.fillStyle = '#E87520';
+                        ctx.globalAlpha = Math.min(1, activation);
+                    } else {
+                        ctx.fillStyle = isDark ? '#3a3a3a' : '#E0D8C8';
+                        ctx.globalAlpha = 0.3;
+                    }
 
                     ctx.beginPath();
-                    ctx.moveTo(x1, y1);
-                    ctx.lineTo(x2, y2);
-                    ctx.stroke();
+                    ctx.arc(x, neuronY, neuronRadius, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.globalAlpha = 1;
+
+                    // Store position if requested
+                    if (storeAllPositions) {
+                        positions.push({
+                            x: x,
+                            y: neuronY,
+                            index: i,
+                            activation: activation
+                        });
+                    }
+                }
+            }
+
+            return positions;
+        }
+
+        function drawConnections(ctx, prevLayer, currLayer, isDark) {
+            if (!prevLayer || !currLayer || prevLayer.length === 0 || currLayer.length === 0) return;
+
+            // Draw more connections and make them more visible
+            const connectionsPerNeuron = 8;  // Increased from 3
+            const baseOpacity = isDark ? 0.15 : 0.2;  // More visible
+
+            // Draw connections from a sample of current layer neurons
+            const sampleSize = Math.min(15, currLayer.length);  // More samples
+            for (let i = 0; i < sampleSize; i++) {
+                const currNeuronIdx = Math.floor(i * currLayer.length / sampleSize);
+                const currNeuron = currLayer[currNeuronIdx];
+
+                // Draw multiple connections to previous layer
+                for (let j = 0; j < connectionsPerNeuron; j++) {
+                    const prevNeuronIdx = Math.floor(Math.random() * prevLayer.length);
+                    const prevNeuron = prevLayer[prevNeuronIdx];
+
+                    // Get activation values
+                    const prevActivation = prevNeuron.activation !== undefined ? prevNeuron.activation : 0;
+                    const currActivation = currNeuron.activation !== undefined ? currNeuron.activation : 0;
+                    const avgActivation = (prevActivation + currActivation) / 2;
+
+                    // Only draw if there's some activation
+                    if (avgActivation > 0.05) {
+                        const opacity = baseOpacity + (avgActivation * 0.4);  // More visible with activation
+                        ctx.strokeStyle = `rgba(232, 117, 32, ${opacity})`;
+                        ctx.lineWidth = 1 + (avgActivation * 1.5);  // Thicker lines
+
+                        ctx.beginPath();
+                        ctx.moveTo(prevNeuron.x, prevNeuron.y);
+                        ctx.lineTo(currNeuron.x, currNeuron.y);
+                        ctx.stroke();
+                    }
                 }
             }
         }
